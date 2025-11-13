@@ -1,0 +1,633 @@
+:root {
+  --bg-light: #27211e;
+  --bg-neutral: #f0eae2;
+  --accent-muted: #493d32ef;
+  --accent-primary: #746558;
+  --text-dark: #3b2f2f;
+  --text-muted: #6b5e54;
+  --success: #3fa46a;
+  --danger: #c05a5a;
+  --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.08);
+  --header-reserve: 68px; /* previously used for absolute nav; now kept as a variable but not applied */
+  --nav-btn-width-desktop: 160px; /* even size for nav buttons on wide screens */
+  --section-padding: 18px; /* reduced padding for cards */
+  --section-margin: 16px;  /* reduced vertical spacing between cards */
+}
+
+#root::before {
+  content: none !important;
+  display: none !important;
+}
+
+* { box-sizing: border-box; }
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  text-align: center;
+  background-color: var(--bg-light);
+  padding: 0;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: var(--bg-light);
+  margin: 0;
+}
+
+/* page container - ensure relative + not clipping so decorative pseudo-element shows */
+.page-container {
+  max-width: 1000px;
+  width: 100%;
+  padding: 30px;
+  background-color: var(--bg-neutral);
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  text-align: center;
+  position: relative;
+  overflow: visible; /* ensure the decoration isn't clipped */
+}
+
+/* Decorative bean placed via pseudo-element on .page-container */
+/* Place your bean image at public/images/bean.png (so /images/bean.png resolves) */
+.page-container::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 120px;
+  height: 120px;
+  background-image: url('/images/bean.png');
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.12;           /* subtle by default, increase if you want it stronger */
+  pointer-events: none;    /* non-interactive */
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.08));
+  z-index: 2;              /* sits above background but should stay subtle under content */
+}
+
+/* Larger on very wide screens */
+@media (min-width: 1100px) {
+  .page-container::before {
+    width: 160px;
+    height: 160px;
+    top: 16px;
+    right: 28px;
+    opacity: 0.10;
+  }
+}
+
+/* Slightly smaller on tablets */
+@media (max-width: 1024px) {
+  .page-container::before {
+    width: 96px;
+    height: 96px;
+    top: 16px;
+    right: 16px;
+    opacity: 0.11;
+  }
+}
+
+/* Mobile: tuck the bean lower so it doesn't collide with header content */
+@media (max-width: 768px) {
+  .page-container::before {
+    top: auto;
+    bottom: -8px;
+    right: 12px;
+    width: 64px;
+    height: 64px;
+    opacity: 0.08;
+    transform: rotate(-6deg);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Header & nav: place buttons BELOW the centered title even on wide screens
+   - page-header stays stacked/centered so title + nav are vertically aligned
+   - nav-buttons are static (flow) so they appear under the title
+   - on desktop we keep even fixed width for nav buttons via --nav-btn-width-desktop
+   - removed reserved padding-top that previously pushed content down
+   ------------------------------------------------------------------ */
+
+.page-header {
+  display: flex;
+  flex-direction: column;   /* stack title and nav for predictable centering */
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  width: 100%;
+}
+
+/* Title centered */
+.page-header h2 {
+  margin: 0;
+  text-align: center;
+  width: 100%;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+/* Nav buttons container: center aligned and distribute space evenly */
+.nav-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  z-index: 10;
+}
+
+/* Desktop and large screens: keep nav below title (static), but enforce even button width */
+@media (min-width: 769px) {
+  /* Ensure page top padding remains the default (no extra reserved header space) */
+  .page-container {
+    padding-top: 30px; /* use normal padding, don't reserve extra header space */
+  }
+
+  /* Keep nav static so it flows under the title */
+  .nav-buttons {
+    position: static;
+    margin-top: 8px;
+  }
+
+  /* enforce even sizes on desktop */
+  .nav-button {
+    flex: 0 0 var(--nav-btn-width-desktop);
+    max-width: var(--nav-btn-width-desktop);
+    box-sizing: border-box;
+  }
+}
+
+/* Mobile: nav flows below title and stays centered with proportionate widths */
+@media (max-width: 768px) {
+  .page-header {
+    padding: 0 6px;
+  }
+  .nav-buttons {
+    position: static;
+    margin-top: 8px;
+    justify-content: center;
+  }
+  /* use proportional widths on mobile while keeping buttons same width as each other */
+  .nav-button {
+    flex: 0 0 45%;
+    width: 45%;
+    max-width: none;
+    text-align: center;
+  }
+}
+
+/* Very small phones: make nav buttons full width stacked */
+@media (max-width: 420px) {
+  .nav-button {
+    width: 100%;
+    display: block;
+    flex: 0 0 100%;
+  }
+}
+
+/* ------------------------------------------------------------------
+   The rest of your stylesheet (preserved from before) follows.
+   Only minor spacing adjustments kept:
+   - slightly tighter order-grid gap
+   - reduced section-card padding/margin via CSS variables
+   ------------------------------------------------------------------ */
+
+/* Option A applied: increase left padding to move hero content to the right */
+.hero-banner {
+  width: 100%;
+  max-width: none;
+  text-align: left;
+  /* left padding increased from 30px -> 60px to nudge content right */
+  padding: 60px 100px 20px 60px;
+  border-radius: 16px;
+  background-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background-image: url('/images/coffee.png'), url('/images/people.png');
+  background-repeat: no-repeat, no-repeat;
+  background-position: center center, 550% center;
+  background-size: 110% auto, auto 120%;
+}
+
+/* Responsive adjustments for the new left padding so the banner doesn't overflow */
+@media (max-width: 1024px) {
+  .hero-banner {
+    padding: 48px 40px 18px 40px; /* reduce left padding on tablets */
+    background-position: center center, 450% center;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-banner {
+    padding: 36px 18px 12px 24px; /* mobile-friendly left padding */
+    text-align: center;
+    background-position: center bottom, center;
+    background-size: cover, contain;
+    border-radius: 12px;
+  }
+}
+
+.hero-banner h1 {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #3e2723;
+  font-size: 3rem;
+  margin-bottom: 20px;
+}
+
+.hero-banner p {
+  font-size: 1.2rem;
+  color: #5d4037;
+  margin-bottom: 40px;
+  max-width: 600px;
+}
+
+.hero-banner .btn-group {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hero-banner button {
+  padding: 12px 28px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  background: linear-gradient(90deg, #24170e, #3e2723);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.hero-banner button:hover {
+  transform: translateY(-3px);
+  background: linear-gradient(90deg, #24170e, #3e2723);
+}
+
+.button-group {
+  margin-top: 20px;
+}
+
+.page-container:hover {
+  transform: translateY(-3px);
+}
+
+.page-container h1,
+h2,
+h3 {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-align: left;
+  color: var(--text-dark);
+  font-size: 1.8em;
+}
+
+p {
+  color: var(--text-muted);
+}
+
+.button {
+  padding: 10px 20px;
+  margin: 6px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  background: linear-gradient(90deg, #24170e, #3e2723);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+  transition: all 0.25s ease;
+}
+
+.button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
+  background: linear-gradient(135deg, #b9a490, var(--accent-primary));
+}
+
+.button:disabled {
+  background: var(--accent-muted);
+  cursor: not-allowed;
+  color: #eee;
+}
+
+.nav-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #24170e, #3e2723);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  font-family: 'Montserrat', sans-serif;
+  letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-button:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, #b9a490, var(--accent-primary));
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+}
+
+/* Inputs */
+.input,
+select {
+  padding: 10px;
+  border: 1px solid var(--accent-muted);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 1em;
+  color: #555;
+  transition: border-color 0.2s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+/* Layout */
+.order-grid {
+  display: flex;
+  gap: 20px; /* slightly tighter */
+  flex-wrap: wrap;
+}
+
+.main-content {
+  flex: 2;
+  min-width: 320px;
+}
+
+.sidebar {
+  flex: 1;
+  padding: 16px;
+  background-color: #fff;
+  border-radius: 12px;
+  border: 1px solid var(--accent-muted);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Cards: reduced vertical spacing and inner padding */
+.section-card {
+  background-color: white;
+  padding: var(--section-padding);
+  border-radius: 12px;
+  box-shadow: var(--shadow-soft);
+  margin-bottom: var(--section-margin);
+  text-align: left;
+}
+
+/* Tabs */
+.tab-bar {
+  display: flex;
+  justify-content: center;
+  border-bottom: 2px solid var(--accent-muted);
+  margin-bottom: 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tab-button {
+  flex-grow: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.tab-button.active {
+  color: var(--text-dark);
+  border-bottom-color: var(--accent-primary);
+}
+
+/* Item List */
+.item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--accent-muted);
+}
+
+.qty-button {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  color: white;
+  cursor: pointer;
+  background-color: var(--accent-primary);
+  transition: background 0.2s;
+}
+
+.qty-button:hover {
+  background-color: #a1794f;
+}
+
+.qty-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Totals */
+.final-total {
+  font-size: 1.6em;
+  font-weight: 700;
+  color: var(--success);
+  margin-top: 10px;
+  border-top: 1px solid var(--accent-muted);
+  padding-top: 10px;
+  text-align: right;
+}
+
+/* Payment Section */
+.payment-section {
+  margin-top: 16px;
+  padding: 16px;
+  border: 2px solid var(--success);
+  border-radius: 10px;
+  background-color: #f3fff3;
+}
+
+.pay-button {
+  width: 100%;
+  margin-top: 12px;
+  background: var(--success);
+  color: white;
+  padding: 12px;
+  font-size: 1.05em;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.pay-button:hover {
+  background-color: #2e8a57;
+  transform: translateY(-1px);
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 8px;
+}
+
+th {
+  background-color: var(--accent-primary);
+  color: #362420;
+  text-align: left;
+}
+
+tbody tr:nth-child(even) {
+  background-color: #f9f9f9;
+}
+
+/* Modal Styling */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+.modal-box {
+  background-color: white;
+  padding: 24px;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  width: 90%;
+  max-width: 450px;
+  position: relative;
+  border-top: 5px solid #3b281d;
+  animation: fadeIn 0.3s ease;
+}
+
+.modal-close-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background-color: #f0f0f0;
+  border: none;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  font-size: 1.2em;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #555;
+  transition: background-color 0.2s;
+}
+
+.modal-close-button:hover {
+  background-color: #e0e0e0;
+}
+
+/* --- Customer list page styles (add to styles.css) --- */
+.customer-page {
+  background-color: #f9f9f9; /* off-white page bg */
+  min-height: 100vh;
+  padding: 40px 60px;
+}
+
+.customer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.customer-container {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+  padding: 30px;
+  transition: all 0.3s ease;
+}
+
+.customer-container:hover {
+  box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+}
+
+.customer-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  display: block;           /* responsive wrapper for narrow screens */
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+@media (min-width: 769px) {
+  .customer-table { display: table; overflow: visible; white-space: normal; }
+}
+
+.customer-table th,
+.customer-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+}
+
+.customer-table th {
+  background: #f2f2f2;
+  font-weight: 600;
+}
+
+.loading,
+.no-data,
+.error {
+  margin-top: 15px;
+  font-size: 1rem;
+  color: #555;
+}
+
+.error { color: #d9534f; }
+
+/* small responsive tweaks */
+@media (max-width: 768px) {
+  .customer-page { padding: 20px; }
+  .customer-header { flex-direction: column; align-items: stretch; }
+  .customer-container { padding: 18px; }
+}
