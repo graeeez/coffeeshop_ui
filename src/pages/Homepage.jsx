@@ -1,41 +1,24 @@
-import React, { memo } from "react";
+import React from 'react';
 
-const HomePage = memo(({ navigate }) => {
-  return (
-    <main className="app-container no-shift">
-      <section className="hero-banner">
-        <div className="hero-content">
-          <h1 className="hero-title">
-            WELCOME TO BEAN<br />MACHINE COFFEE SHOP
-          </h1>
-          <p className="hero-subtitle">Select an action to continue.</p>
-
-          <div className="button-group">
-            <button
-              className="button"
-              onClick={() => navigate("order")}
-              aria-label="Go to Order Page"
-            >
-              Order 🛒
+// HOMEPAGE
+const HomePage = ({ navigate }) => {
+    return (
+        <div className="page-container">
+          <section className="hero-banner">
+            <h1>Welcome to Bean Machine Coffee Shop</h1>
+            <p>Select an action to continue.</p>
+            <button className="button" onClick={() => navigate('order')}>
+                Order
             </button>
-            <button
-              className="button"
-              onClick={() => navigate("customers")}
-              aria-label="Go to Customer List"
-            >
-              Customer List
+            <button className="button" onClick={() => navigate('customers')}>
+                Customer List
             </button>
-          </div>
+            <button className="button" onClick={() => navigate('reports')}>
+                Reports
+            </button>
+          </section>
         </div>
-      </section>
 
-      <footer className="app-footer">
-        <p>
-          ☕ Created by <strong>Group 1</strong> — Free Elective Project © 2025
-        </p>
-      </footer>
-    </main>
-  );
-});
-
+    );
+};
 export default HomePage;

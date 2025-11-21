@@ -3,10 +3,10 @@ import api from '../api';
 
 const safeDisplay = (val) => {
   if (val === null || val === undefined) return '';
-  if (['string', 'number', 'boolean'].includes(typeof val)) return val;
+  if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') return val;
   try {
     return JSON.stringify(val);
-  } catch {
+  } catch (e) {
     return String(val);
   }
 };
@@ -18,56 +18,68 @@ const CustomerListPage = ({ navigate, customers = [], setCustomers }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Remove duplicates by ID before displaying
-  const uniqueCustomers = Array.isArray(customers)
-    ? customers.filter(
-        (c, i, self) => i === self.findIndex(other => other.id === c.id)
-      )
-    : [];
-
+  // Log unexpected shapes
   useEffect(() => {
-    if (!Array.isArray(customers)) return;
-    const invalid = customers.find(c => looksLikeTransaction(c));
-    if (invalid) console.warn('Unexpected data:', invalid);
+    if (!Array.isArray(customers)) {
+      console.warn('CustomerListPage expected customers to be an array but got:', customers);
+      return;
+    }
+    const bad = customers.find(c => looksLikeTransaction(c));
+    if (bad) {
+      console.warn('CustomerListPage: at least one entry looks like a transaction object:', bad);
+    }
   }, [customers]);
 
+  // Load customers from backend
   useEffect(() => {
-    let active = true;
+    let mounted = true;
     const load = async () => {
       if (!setCustomers) return;
       setLoading(true);
+      setError('');
       try {
         const cs = await api.listCustomers();
-        if (active) {
-          if (Array.isArray(cs)) {
-            // Remove duplicates on load
-            const filtered = cs.filter(
-              (c, i, self) => i === self.findIndex(other => other.id === c.id)
-            );
-            setCustomers(filtered);
-          } else {
-            setError('Unexpected data from server');
-          }
+        if (!mounted) return;
+
+        if (!Array.isArray(cs)) {
+          console.warn('API returned non-array:', cs);
+          setError('Server returned unexpected data for customers.');
+          setCustomers([]);
+          return;
         }
-      } catch {
-        setError('Error loading customers');
+
+        setCustomers(cs);
+      } catch (err) {
+        console.warn('Failed to load customers from API', err);
+        if (mounted) setError('Failed loading customers from server');
       } finally {
-        if (active) setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
     load();
-    return () => { active = false; };
+    return () => { mounted = false; };
   }, [setCustomers]);
 
+  // Remove duplicates before displaying
+  const uniqueCustomers = Array.isArray(customers)
+    ? Array.from(new Map(customers.map(c => [c.id, c])).values())
+    : [];
+
   const handleRefresh = async () => {
+    if (!setCustomers) return;
     setLoading(true);
+    setError('');
     try {
       const cs = await api.listCustomers();
-      const filtered = Array.isArray(cs)
-        ? cs.filter((c, i, self) => i === self.findIndex(other => other.id === c.id))
-        : [];
-      setCustomers(filtered);
-    } catch {
+      if (!Array.isArray(cs)) {
+        console.warn('API returned non-array for refresh:', cs);
+        setError('Server returned unexpected data.');
+        setCustomers([]);
+      } else {
+        setCustomers(cs);
+      }
+    } catch (err) {
+      console.warn('Failed to refresh customers', err);
       setError('Failed refreshing customers');
     } finally {
       setLoading(false);
@@ -75,56 +87,51 @@ const CustomerListPage = ({ navigate, customers = [], setCustomers }) => {
   };
 
   return (
-    <div className="customer-page">
-      <div className="customer-header">
-        <h2>Customers</h2>
-        <div className="customer-buttons">
-          <button className="button" onClick={() => navigate('home')}>Back</button>
-          <button className="button" onClick={() => navigate('order')}>Open POS</button>
-          <button className="button" onClick={handleRefresh} disabled={loading}>
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
+    <div className="page-container">
+      <section className="hero-banner">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2>Customers</h2>
+          <div>
+            <button className="button" onClick={() => navigate('home')}>Back</button>
+            <button className="button" onClick={() => navigate('order')}>Open POS</button>
+            <button className="button" onClick={handleRefresh} disabled={loading} style={{ marginLeft: 8 }}>
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="customer-container">
-        {error && <div className="error">{error}</div>}
+      </section>
+      {error && <div style={{ color: 'red', marginTop: 12 }}>{error}</div>}
 
-        {loading && !uniqueCustomers.length ? (
-          <div className="loading">Loading customers...</div>
-        ) : !Array.isArray(uniqueCustomers) ? (
-          <div className="error">Unexpected data format.</div>
-        ) : uniqueCustomers.length === 0 ? (
-          <div className="no-data">No customers found.</div>
-        ) : (
-          <table className="customer-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Contact</th>
-                <th>Visits</th>
+      {loading && !uniqueCustomers.length ? (
+        <div style={{ marginTop: 20, color: '#666' }}>Loading customers...</div>
+      ) : uniqueCustomers.length === 0 ? (
+        <div style={{ marginTop: 20, color: '#666' }}>No customers found.</div>
+      ) : (
+        <table style={{ width: '100%', marginTop: 12, borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ textAlign: 'left', borderBottom: '1px solid #ddd' }}>
+              <th style={{ padding: '8px 4px' }}>ID</th>
+              <th>Name</th>
+              <th>Contact</th>
+              <th>Visits</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {uniqueCustomers.map(c => (
+              <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                <td style={{ padding: '8px 4px' }}>{safeDisplay(c.id)}</td>
+                <td>{safeDisplay(c.name)}</td>
+                <td>{safeDisplay(c.contact)}</td>
+                <td>{safeDisplay(c.transactions ?? 0)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {uniqueCustomers.map(c => (
-                <tr key={c.id}>
-                  <td>{safeDisplay(c.id)}</td>
-                  <td>{safeDisplay(c.name)}</td>
-                  <td>{safeDisplay(c.contact)}</td>
-                  <td>{safeDisplay(c.transactions ?? 0)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-       <footer className="app-footer">
-        <p>
-          ☕ Created by <strong>Group 1</strong> — Free Elective Project © 2025
-        </p>
-      </footer>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
+
   );
 };
 

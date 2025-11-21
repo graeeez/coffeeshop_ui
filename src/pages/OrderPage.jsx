@@ -58,15 +58,25 @@ const getDiscountRate = (transactions) => {
   return { discount, loyalty };
 };
 
-const NewCustomerModal = ({ show, onClose, newCustomer, setNewCustomer, nextCustomerId, onRegister, registering }) => {
+const NewCustomerModal = ({
+  show,
+  onClose,
+  newCustomer,
+  setNewCustomer,
+  nextCustomerId,
+  preferredId,
+  onRegister,
+  registering
+}) => {
   if (!show) return null;
-  const isInputValid = newCustomer.name.trim() !== '' && newCustomer.contact.trim() !== '';
+  const isInputValid = (newCustomer.name || '').trim() !== '' && (newCustomer.contact || '').trim() !== '';
+  const displayId = preferredId != null ? preferredId : nextCustomerId;
   return (
     <div className="modal-overlay">
       <div className="modal-box">
         <button className="modal-close-button" onClick={onClose}>&times;</button>
         <h3>Register New Customer</h3>
-        <div className="buyer-id-box">New Customer ID: <strong>{nextCustomerId}</strong></div>
+        <div className="buyer-id-box">New Customer ID: <strong>{displayId}</strong></div>
         <input className="input" placeholder="Full Name" value={newCustomer.name}
           onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
         <input className="input" placeholder="Contact Info" value={newCustomer.contact}
@@ -104,8 +114,8 @@ const OrderPage = ({
   setTransactions,
   nextTransactionId,
   setNextTransactionId,
-  createCustomer, // optional - passed from App to persist customers
-  createTransaction // optional - passed from App to persist transactions
+  createCustomer,
+  createTransaction
 }) => {
   const [customerIdInput, setCustomerIdInput] = useState('');
   const [currentCustomer, setCurrentCustomer] = useState(null);
@@ -120,19 +130,41 @@ const OrderPage = ({
   const [registeringCustomer, setRegisteringCustomer] = useState(false);
   const [savingTransaction, setSavingTransaction] = useState(false);
 
-  const handleCreateCustomerAndUse = async (name, contact) => {
+  // New: preferredId holds the ID user typed when not found so we can register with that ID
+  const [preferredId, setPreferredId] = useState(null);
+
+  const handleCreateCustomerAndUse = async (payload) => {
     if (!createCustomer) throw new Error('No createCustomer function provided');
-    return createCustomer({ name, contact });
+    return createCustomer(payload);
   };
 
   const handleCustomerSearch = () => {
     const id = parseInt(customerIdInput);
+    if (isNaN(id)) {
+      setCurrentCustomer(null);
+      setShowNewCustomerModal(true);
+      return;
+    }
     const customer = Array.isArray(customers) ? customers.find(c => c.id === id) : null;
     if (customer) {
       setCurrentCustomer(customer);
       setReceipt(null);
+      setPreferredId(null);
     } else {
       setCurrentCustomer(null);
+      // prefill preferredId so modal will register with this ID
+      setPreferredId(id);
+      setShowNewCustomerModal(true);
+    }
+  };
+
+  // Auto-open register modal on blur if field contains an ID and it doesn't exist.
+  const handleCustomerIdBlur = () => {
+    const id = parseInt(customerIdInput);
+    if (isNaN(id)) return;
+    const found = Array.isArray(customers) ? customers.find(c => c.id === id) : null;
+    if (!found) {
+      setPreferredId(id);
       setShowNewCustomerModal(true);
     }
   };
@@ -143,10 +175,15 @@ const OrderPage = ({
       return;
     }
     setRegisteringCustomer(true);
+    const preferred = (preferredId != null && !isNaN(Number(preferredId))) ? Number(preferredId) : null;
     try {
       if (typeof createCustomer === 'function') {
-        const created = await handleCreateCustomerAndUse(newCustomer.name.trim(), newCustomer.contact.trim());
-        const assignedId = (created && created.id != null) ? created.id : nextCustomerId;
+        // include preferred id if available to ask server to use it
+        const payload = { name: newCustomer.name.trim(), contact: newCustomer.contact.trim() };
+        if (preferred != null) payload.id = preferred;
+        const created = await handleCreateCustomerAndUse(payload);
+        // decide assignedId: prefer server returned id if given, else preferred, else nextCustomerId
+        const assignedId = (created && created.id != null) ? created.id : (preferred != null ? preferred : nextCustomerId);
         const customerToAdd = (created && created.id != null) ? created : {
           id: assignedId,
           name: newCustomer.name,
@@ -159,15 +196,21 @@ const OrderPage = ({
         setCustomerIdInput(String(assignedId));
         if (nextCustomerId <= assignedId) setNextCustomerId(assignedId + 1);
       } else {
-        const newId = nextCustomerId;
+        // local-only registration: honor preferredId if provided
+        const newId = preferred != null ? preferred : nextCustomerId;
         const newCust = { id: newId, name: newCustomer.name, contact: newCustomer.contact, transactions: 0 };
-        setCustomers(prev => [...prev, newCust]);
-        setNextCustomerId(prev => prev + 1);
+        setCustomers(prev => Array.isArray(prev) ? [...prev, newCust] : [newCust]);
+        if (preferred == null) {
+          setNextCustomerId(prev => prev + 1);
+        } else {
+          if (nextCustomerId <= newId) setNextCustomerId(newId + 1);
+        }
         setCurrentCustomer(newCust);
         setCustomerIdInput(String(newId));
       }
       setNewCustomer({ name: '', contact: '' });
       setShowNewCustomerModal(false);
+      setPreferredId(null);
     } catch (err) {
       console.error('Error during customer registration:', err);
       alert('Failed to register customer. See console for details.');
@@ -253,9 +296,11 @@ const OrderPage = ({
     const txnPayload = {
       customerId: currentCustomer.id,
       items: itemsWithPhp,
-      total: subtotal,       // in PHP
-      discount: savedAmount, // in PHP
-      finalTotal: finalAmount, // in PHP
+      total: subtotal,
+      discount: savedAmount,
+      finalTotal: finalAmount,
+      // include a date so reports can find it
+      transactionDate: new Date().toISOString()
     };
 
     let txnToAdd = null;
@@ -352,17 +397,24 @@ const OrderPage = ({
           <div className="section-card">
             <h3>1. Customer Loyalty & Lookup</h3>
             <div className="search-group">
-              <input type="number" className="input" placeholder="Enter Buyer ID (e.g. 1)" value={customerIdInput}
-                onChange={(e) => setCustomerIdInput(e.target.value)} />
+              <input
+                type="number"
+                className="input"
+                placeholder="Enter Buyer ID (e.g. 1)"
+                value={customerIdInput}
+                onChange={(e) => setCustomerIdInput(e.target.value)}
+                onBlur={handleCustomerIdBlur} // auto-open register when blurred and id not found
+                onKeyDown={(e) => { if (e.key === 'Enter') handleCustomerSearch(); }}
+              />
               <button className="button primary-action" onClick={handleCustomerSearch} disabled={!customerIdInput}>Lookup</button>
-              <button className="button secondary-action" onClick={() => setShowNewCustomerModal(true)}>New Customer</button>
+              <button className="button secondary-action" onClick={() => { setPreferredId(null); setShowNewCustomerModal(true); }}>New Customer</button>
             </div>
             {currentCustomer ? (
               <p style={{ marginTop: '10px' }}>
                 <strong>Customer:</strong> {currentCustomer.name} (ID: {currentCustomer.id}). <strong>Loyalty:</strong> {loyalty} ({discountRate.toFixed(0)}% Off).
               </p>
             ) : (
-              <p style={{ marginTop: '10px', color: '#888' }}>Enter a Buyer ID and click <strong>Lookup</strong> to check loyalty status.</p>
+              <p style={{ marginTop: '10px', color: '#888' }}>Enter a Buyer ID and click <strong>Lookup</strong> to check loyalty status, or type an ID and leave the field to register a new customer automatically.</p>
             )}
           </div>
           <hr className="mobile-divider" />
@@ -442,7 +494,7 @@ const OrderPage = ({
                 onChange={(e) => setPaymentAmount(e.target.value)}
                 min="0"
                 step="0.01"
-                disabled={orderItems.length === 0}  // ✅ only disable if no items in order
+                disabled={orderItems.length === 0}
               />
             </div>
 
@@ -462,19 +514,26 @@ const OrderPage = ({
               {savingTransaction ? 'Saving...' : 'PAY NOW'}
             </button>
           </div>
-         
+
 
         </div>
         <footer className="app-footer">
           <p>
-            ☕ Created by <strong>Group 1</strong> — Free Elective Project © 2025
+          Created by <strong>Group 1</strong> — Free Elective Project © 2025
           </p>
         </footer>
       </div>
 
-      <NewCustomerModal show={showNewCustomerModal} onClose={() => { setShowNewCustomerModal(false); setRegisteringCustomer(false); }}
-        newCustomer={newCustomer} setNewCustomer={setNewCustomer} nextCustomerId={nextCustomerId}
-        onRegister={handleRegisterNewCustomer} registering={registeringCustomer} />
+      <NewCustomerModal
+        show={showNewCustomerModal}
+        onClose={() => { setShowNewCustomerModal(false); setRegisteringCustomer(false); setPreferredId(null); }}
+        newCustomer={newCustomer}
+        setNewCustomer={setNewCustomer}
+        nextCustomerId={nextCustomerId}
+        preferredId={preferredId}
+        onRegister={handleRegisterNewCustomer}
+        registering={registeringCustomer}
+      />
 
       <ReceiptModal show={showReceiptModal} onClose={() => setShowReceiptModal(false)} receiptText={receipt} onNewOrder={handleNewOrder} />
     </div>

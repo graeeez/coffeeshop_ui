@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import HomePage from "./pages/Homepage.jsx";
 import OrderPage from "./pages/OrderPage.jsx";
 import CustomerListPage from "./pages/CustomerListPage.jsx";
+import ReportsPage from "./pages/ReportsPage.jsx";
 import api from "./api";
 import './App.css'; // For the color theme
 
@@ -143,6 +144,14 @@ export default function App() {
           navigate={navigate}
           customers={customers}
           setCustomers={setCustomers}
+        />
+      )}
+
+       {page === 'reports' && (
+        <ReportsPage
+          navigate={navigate}
+          transactions={transactions}
+          customers={customers}
         />
       )}
     </div>
